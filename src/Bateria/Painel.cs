@@ -39,12 +39,12 @@ internal sealed class Painel : PainelBase
         Barra.Desenhar = DesenharNaBarra;
         Barra.RodaGirada += sentido =>
         {
-            int? volume = SomDoHeadset.MudarVolume(2 * sentido);
+            int? volume = Som.MudarVolume(2 * sentido);
             if (volume.HasValue) Aviso.Mostrar($"Volume {volume}%", 1100);
         };
 
         var dica = new ToolTip();
-        dica.SetToolTip(botaoMicrofone, "Silencia o microfone do headset em todos os programas (Ctrl+Alt+M)");
+        dica.SetToolTip(botaoMicrofone, "Silencia o microfone em todos os programas (Ctrl+Alt+M)");
         dica.SetToolTip(botaoAviso, "Clique para trocar: 10%, 20%, 30% ou nunca");
         botaoMicrofone.Click += (_, _) => AlternarMicrofone();
         botaoAviso.Click += (_, _) =>
@@ -93,7 +93,7 @@ internal sealed class Painel : PainelBase
 
     protected override void ACadaSegundo()
     {
-        if (Ligado && SomDoHeadset.MicrofoneMudo() != microfoneMudo) AtualizarTela();
+        if (Som.MicrofoneMudo() != microfoneMudo) AtualizarTela();
         if (avisosPendentes.Count > 0 && Aviso.Mostrar(avisosPendentes.Peek(), 6000)) avisosPendentes.Dequeue();
     }
 
@@ -162,12 +162,12 @@ internal sealed class Painel : PainelBase
 
     private void AlternarMicrofone()
     {
-        bool? mudo = SomDoHeadset.AlternarMicrofone();
+        bool? mudo = Som.AlternarMicrofone();
         string mensagem = mudo switch
         {
             true => "Microfone mudo",
             false => "Microfone aberto",
-            null => "Microfone do headset não encontrado",
+            null => "Nenhum microfone encontrado",
         };
         Aviso.Mostrar(mensagem, 1300);
         AtualizarTela();
@@ -185,7 +185,7 @@ internal sealed class Painel : PainelBase
 
     private void AtualizarTela()
     {
-        microfoneMudo = SomDoHeadset.MicrofoneMudo();
+        microfoneMudo = Som.MicrofoneMudo();
         botaoMicrofone.Text = microfoneMudo switch { true => "Microfone mudo", false => "Microfone aberto", null => "Sem microfone" };
         botaoMicrofone.Marcada = microfoneMudo == true;
         botaoAviso.Text = LimiteDoAviso == 0 ? "Sem avisos" : $"Avisar em {LimiteDoAviso}%";
@@ -273,9 +273,12 @@ internal sealed class Painel : PainelBase
     private int LarguraNaBarra()
     {
         int largura = Escala.Px(32);
-        if (TextoNaBarra == "") return largura;
-        using (var g = Graphics.FromHwnd(IntPtr.Zero)) largura += (int)Math.Ceiling(Tema.Largura(g, TextoNaBarra, FonteNaBarra)) + Escala.Px(4);
-        if (Carregando) largura += Escala.Px(13);
+        if (TextoNaBarra != "")
+        {
+            using var g = Graphics.FromHwnd(IntPtr.Zero);
+            largura += (int)Math.Ceiling(Tema.Largura(g, TextoNaBarra, FonteNaBarra)) + Escala.Px(4);
+            if (Carregando) largura += Escala.Px(13);
+        }
         if (microfoneMudo == true) largura += Escala.Px(15);
         return largura;
     }
@@ -285,16 +288,19 @@ internal sealed class Painel : PainelBase
         int lado = Escala.Px(16);
         var cor = !Ligado ? Tema.Cores.Apagado : Fraca ? Paleta.Alerta : Tema.Cores.Icone;
         using (var desenho = Desenhos.Headset(lado, cor)) g.DrawImageUnscaled(desenho, Escala.Px(8), (area.Height - lado) / 2);
-        if (TextoNaBarra == "") return;
 
         float x = Escala.Px(28), altura = Escala.Px(12), y = (area.Height - altura) / 2;
-        float largura = Tema.Largura(g, TextoNaBarra, FonteNaBarra);
-        Tema.EscreverNoCentro(g, TextoNaBarra, FonteNaBarra, Fraca ? Paleta.Alerta : Tema.Cores.Texto, new RectangleF(x, 0, largura, area.Height));
-        x += largura + Escala.Px(5);
-        if (Carregando)
+        if (TextoNaBarra != "")
         {
-            Desenhos.Raio(g, x, y, altura, Tema.Cores.Icone);
-            x += Escala.Px(13);
+            float largura = Tema.Largura(g, TextoNaBarra, FonteNaBarra);
+            var corDoTexto = Fraca ? Paleta.Alerta : Tema.Cores.Texto;
+            Tema.EscreverNoCentro(g, TextoNaBarra, FonteNaBarra, corDoTexto, new RectangleF(x, 0, largura, area.Height));
+            x += largura + Escala.Px(5);
+            if (Carregando)
+            {
+                Desenhos.Raio(g, x, y, altura, Tema.Cores.Icone);
+                x += Escala.Px(13);
+            }
         }
         if (microfoneMudo == true) Desenhos.MicrofoneMudo(g, x, y, altura, Paleta.Alerta);
     }

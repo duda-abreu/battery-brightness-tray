@@ -5,16 +5,17 @@ using System.Runtime.InteropServices;
 
 namespace Bateria;
 
-/// <summary>Microfone e volume do headset no Windows (Core Audio).</summary>
-internal static class SomDoHeadset
+/// <summary>Microfone e volume no Windows (Core Audio).</summary>
+internal static class Som
 {
     private const string Marca = "corsair";
-    private const int Saida = 0, Entrada = 1;
+    internal const int Saida = 0, Entrada = 1;
+    private const int UsoGeral = 0, Chamadas = 2;
 
     private static readonly Guid IdDoVolume = typeof(IAudioEndpointVolume).GUID;
     private static Guid semOrigem = Guid.Empty;
 
-    /// <summary>Null se o headset não tem microfone ativo.</summary>
+    /// <summary>Null se não há microfone.</summary>
     public static bool? MicrofoneMudo() => ComDispositivos(Entrada, microfones =>
         microfones.Count == 0 ? (bool?)null : microfones.All(m => m.GetMute(out bool mudo) == 0 && mudo));
 
@@ -29,7 +30,7 @@ internal static class SomDoHeadset
         return MicrofoneMudo();
     }
 
-    /// <summary>Devolve o volume novo, de 0 a 100, ou null se o headset não está ativo.</summary>
+    /// <summary>Devolve o volume novo, de 0 a 100, ou null se não há saída de som.</summary>
     public static int? MudarVolume(int diferenca) => ComDispositivos(Saida, saidas =>
     {
         if (saidas.Count == 0 || saidas[0].GetMasterVolumeLevelScalar(out float atual) != 0) return (int?)null;
@@ -40,7 +41,7 @@ internal static class SomDoHeadset
 
     private static T ComDispositivos<T>(int fluxo, Func<List<IAudioEndpointVolume>, T> usar)
     {
-        var dispositivos = Procurar(fluxo);
+        var dispositivos = Procurar(fluxo, Marca);
         try
         {
             return usar(dispositivos);
@@ -51,46 +52,61 @@ internal static class SomDoHeadset
         }
     }
 
-    /// <summary>No cabo, o headset aparece duas vezes. O que o Windows está usando vem primeiro.</summary>
-    private static List<IAudioEndpointVolume> Procurar(int fluxo)
+    /// <summary>
+    /// Os dispositivos do headset Corsair ou, sem ele, os que o Windows usa por padrão. No cabo, o headset
+    /// aparece duas vezes, e o que está em uso vem primeiro.
+    /// </summary>
+    internal static List<IAudioEndpointVolume> Procurar(int fluxo, string marca)
     {
-        var achados = new List<IAudioEndpointVolume>();
+        var daMarca = new List<IAudioEndpointVolume>();
+        var padroes = new List<IAudioEndpointVolume>();
         IMMDeviceEnumerator enumerador = null;
         IMMDeviceCollection colecao = null;
         try
         {
             enumerador = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-            if (enumerador.GetDefaultAudioEndpoint(fluxo, 0, out var padrao) == 0) Adicionar(padrao, achados);
+            foreach (int papel in new[] { UsoGeral, Chamadas })
+            {
+                if (enumerador.GetDefaultAudioEndpoint(fluxo, papel, out var padrao) == 0) Separar(padrao, marca, daMarca, padroes);
+            }
 
             const int ativos = 1;
-            if (enumerador.EnumAudioEndpoints(fluxo, ativos, out colecao) != 0) return achados;
-            colecao.GetCount(out int quantos);
-            for (int i = 0; i < quantos; i++)
+            if (enumerador.EnumAudioEndpoints(fluxo, ativos, out colecao) == 0)
             {
-                if (colecao.Item(i, out var dispositivo) == 0) Adicionar(dispositivo, achados);
+                colecao.GetCount(out int quantos);
+                for (int i = 0; i < quantos; i++)
+                {
+                    if (colecao.Item(i, out var dispositivo) == 0) Separar(dispositivo, marca, daMarca, outros: null);
+                }
             }
         }
         catch (COMException)
         {
-            // Serviço de áudio parado: segue como se o headset não estivesse lá.
+            // Serviço de áudio parado: segue como se não houvesse som.
         }
         finally
         {
             Soltar(colecao);
             Soltar(enumerador);
         }
-        return achados;
+
+        if (daMarca.Count == 0) return padroes;
+        padroes.ForEach(Soltar);
+        return daMarca;
     }
 
-    private static void Adicionar(IMMDevice dispositivo, List<IAudioEndpointVolume> achados)
+    private static void Separar(
+        IMMDevice dispositivo, string marca, List<IAudioEndpointVolume> daMarca, List<IAudioEndpointVolume> outros)
     {
         try
         {
-            if (LerNome(dispositivo).IndexOf(Marca, StringComparison.OrdinalIgnoreCase) < 0) return;
+            var destino = LerNome(dispositivo).IndexOf(marca, StringComparison.OrdinalIgnoreCase) >= 0 ? daMarca : outros;
+            if (destino == null) return;
+
             const int todosOsContextos = 23;
             var id = IdDoVolume;
             if (dispositivo.Activate(ref id, todosOsContextos, IntPtr.Zero, out object volume) == 0)
-                achados.Add((IAudioEndpointVolume)volume);
+                destino.Add((IAudioEndpointVolume)volume);
         }
         finally
         {
@@ -165,7 +181,7 @@ internal static class SomDoHeadset
 
     // A ordem dos métodos é a da interface do Windows; os que não são usados só ocupam o lugar.
     [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IAudioEndpointVolume
+    internal interface IAudioEndpointVolume
     {
         [PreserveSig] int RegisterControlChangeNotify(IntPtr aviso);
         [PreserveSig] int UnregisterControlChangeNotify(IntPtr aviso);

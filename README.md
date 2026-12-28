@@ -1,6 +1,6 @@
 # Bateria e Brilho
 
-Dois apps pequenos para a barra de tarefas do Windows.
+Dois apps para a barra de tarefas do Windows.
 
 | Bateria | Brilho |
 |---|---|

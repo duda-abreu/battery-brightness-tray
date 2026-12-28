@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Instalar-Bateria-e-Brilho</AssemblyName>
+    <RootNamespace>Instalador</RootNamespace>
+    <ApplicationIcon>..\Bateria\Bateria.ico</ApplicationIcon>
+    <ApplicationManifest>..\Comum\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Compila junto em vez de referenciar a DLL, para o instalador ser um arquivo só. -->
+    <Compile Include="..\Comum\*.cs" LinkBase="Comum" />
+    <EmbeddedResource Include="..\..\artefatos\pacote.zip" LogicalName="pacote.zip" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
+</Project>

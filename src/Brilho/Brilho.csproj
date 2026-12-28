@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Brilho.ico</ApplicationIcon>
+    <ApplicationManifest>..\Comum\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Comum\Comum.csproj" />
+    <InternalsVisibleTo Include="Testes" />
+  </ItemGroup>
+</Project>

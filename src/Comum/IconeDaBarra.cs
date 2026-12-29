@@ -18,6 +18,7 @@ public sealed class IconeDaBarra : NativeWindow
 
     private readonly string titulo;
     private readonly string[] vizinhos;
+    private readonly Roda roda = new Roda();
     private Rectangle posicao;
     private bool mouseEmCima;
 
@@ -105,7 +106,8 @@ public sealed class IconeDaBarra : NativeWindow
                 MenuPedido?.Invoke();
                 return;
             case girouRoda:
-                RodaGirada?.Invoke(Math.Sign((short)(m.WParam.ToInt64() >> 16)));
+                int passos = roda.Girar((short)(m.WParam.ToInt64() >> 16));
+                if (passos != 0) RodaGirada?.Invoke(passos);
                 return;
         }
         base.WndProc(ref m);

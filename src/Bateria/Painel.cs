@@ -26,6 +26,7 @@ internal sealed class Painel : PainelBase
     private Aparelho substituto; // headset de outra marca, quando não há um Corsair
     private List<Aparelho> outros = new List<Aparelho>();
     private bool? microfoneMudo;
+    private int segundos;
 
     public Painel(Config opcoes, Historico historico) : base("Bateria", opcoes, new IconeDaBarra("Bateria (barra)"))
     {
@@ -37,9 +38,9 @@ internal sealed class Painel : PainelBase
 
         Barra.Largura = LarguraNaBarra;
         Barra.Desenhar = DesenharNaBarra;
-        Barra.RodaGirada += sentido =>
+        Barra.RodaGirada += passos =>
         {
-            int? volume = Som.MudarVolume(2 * sentido);
+            int? volume = Som.MudarVolume(2 * passos);
             if (volume.HasValue) Aviso.Mostrar($"Volume {volume}%", 1100);
         };
 
@@ -93,7 +94,7 @@ internal sealed class Painel : PainelBase
 
     protected override void ACadaSegundo()
     {
-        if (Som.MicrofoneMudo() != microfoneMudo) AtualizarTela();
+        if (++segundos % 3 == 0 && Som.MicrofoneMudo() != microfoneMudo) AtualizarTela();
         if (avisosPendentes.Count > 0 && Aviso.Mostrar(avisosPendentes.Peek(), 6000)) avisosPendentes.Dequeue();
     }
 

@@ -9,6 +9,7 @@ namespace Brilho;
 internal sealed class Deslizante : ControleDesenhado
 {
     private const int Passo = 5;
+    private readonly Roda roda = new Roda();
     private int valor;
 
     public Deslizante() => AccessibleRole = AccessibleRole.Slider;
@@ -32,7 +33,7 @@ internal sealed class Deslizante : ControleDesenhado
         if (e.Button == MouseButtons.Left) Arrastar(e.X);
     }
 
-    protected override void OnMouseWheel(MouseEventArgs e) => Mexer(valor + Math.Sign(e.Delta) * Passo);
+    protected override void OnMouseWheel(MouseEventArgs e) => Mexer(valor + roda.Girar(e.Delta) * Passo);
 
     protected override void OnKeyDown(KeyEventArgs e)
     {

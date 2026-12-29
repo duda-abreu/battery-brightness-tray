@@ -23,6 +23,15 @@ public sealed class ComumTestes
     });
 
     [Fact]
+    public void Roda_junta_movimentos_pequenos()
+    {
+        var roda = new Roda();
+        Assert.Equal(new[] { 0, 0, 0, 1, 0 }, new[] { 30, 30, 30, 30, 30 }.Select(roda.Girar));
+        Assert.Equal(-1, roda.Girar(-120));
+        Assert.Equal(3, roda.Girar(360));
+    }
+
+    [Fact]
     public void Config_guarda_e_corrige_valores()
     {
         string arquivo = Path.GetTempFileName();

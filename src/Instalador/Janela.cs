@@ -78,7 +78,8 @@ internal sealed class Janela : Form
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             bateria.Enabled = brilho.Enabled = true;
-            Mostrar("Não deu certo: " + e.Message);
+            Mostrar("Não deu certo. Tente de novo.");
+            MessageBox.Show(this, e.Message, Instalacao.Nome, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         instalar.Enabled = true;
     }

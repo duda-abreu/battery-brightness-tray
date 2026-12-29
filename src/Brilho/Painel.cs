@@ -20,6 +20,7 @@ internal sealed class Painel : PainelBase
     private readonly Timer esperaParaEnviar = new Timer { Interval = 130 };
     private readonly Timer esperaDaTela = new Timer { Interval = 3000 };
     private readonly BlockingCollection<Action> comandos = new BlockingCollection<Action>(); // DDC/CI é lento: roda fora da interface
+    private bool sabeOBrilho; // antes da primeira leitura, somar ao valor atual deixaria a tela escura
     private bool semResposta;
 
     public Painel(Config opcoes) : base("Brilho", opcoes, new IconeDaBarra("Brilho (barra)", "Bateria (barra)"))
@@ -31,13 +32,14 @@ internal sealed class Painel : PainelBase
             using var sol = Sol.Desenhar(lado);
             g.DrawImageUnscaled(sol, (area.Width - lado) / 2, (area.Height - lado) / 2);
         };
-        Barra.RodaGirada += sentido => Usar(deslizante.Valor + 5 * sentido, avisar: true);
+        Barra.RodaGirada += passos => Somar(5 * passos);
 
         MudarAltura(LarguraDoPainel, AlturaNormal);
         Posicionar(deslizante, 18, 106, 304, 24);
         CriarPerfis();
         Posicionar(Seletor, 98, 196, 144, 22);
 
+        deslizante.Enabled = false;
         deslizante.Mudou += AoMexer;
         esperaParaEnviar.Tick += (_, _) => { esperaParaEnviar.Stop(); Enviar(deslizante.Valor); };
         esperaDaTela.Tick += (_, _) => { esperaDaTela.Stop(); Reler(); };
@@ -71,7 +73,7 @@ internal sealed class Painel : PainelBase
         deslizante.Select();
     }
 
-    protected override void AoAtalho(int id) => Usar(deslizante.Valor + (id == AtalhoMais ? 10 : -10), avisar: true);
+    protected override void AoAtalho(int id) => Somar(id == AtalhoMais ? 10 : -10);
 
     protected override void WndProc(ref Message m)
     {
@@ -91,7 +93,7 @@ internal sealed class Painel : PainelBase
         Tema.Preparar(g);
         var cores = Tema.Cores;
         int margem = Escala.Px(22);
-        string numero = semResposta ? "--" : deslizante.Valor + "%";
+        string numero = sabeOBrilho ? deslizante.Valor + "%" : "--";
 
         Tema.Escrever(g, "Brilho do Monitor", Tema.Fonte(Peso.SemiNegrito, 15), cores.TextoSuave, margem, Escala.Px(18));
         Tema.Escrever(g, numero, Tema.Fonte(Peso.Negrito, 48), cores.Texto, Escala.Px(20), Escala.Px(38));
@@ -123,11 +125,22 @@ internal sealed class Painel : PainelBase
         Aviso.Mostrar($"{Perfis[i].Nome} salvo em {deslizante.Valor}%", 1100);
     }
 
-    private void Usar(int valor, bool avisar = false)
+    private void Usar(int valor)
     {
         deslizante.Valor = valor;
         AoMexer();
-        if (avisar) Aviso.Mostrar($"Brilho {deslizante.Valor}%", 1100);
+    }
+
+    private void Somar(int diferenca)
+    {
+        if (!sabeOBrilho)
+        {
+            Reler();
+            Aviso.Mostrar("O monitor não respondeu", 1100);
+            return;
+        }
+        Usar(deslizante.Valor + diferenca);
+        Aviso.Mostrar($"Brilho {deslizante.Valor}%", 1100);
     }
 
     private void AoMexer()
@@ -168,6 +181,7 @@ internal sealed class Painel : PainelBase
 
     private void AoResponder(bool respondeu)
     {
+        sabeOBrilho = deslizante.Enabled = respondeu;
         if (semResposta == !respondeu) return;
         semResposta = !respondeu;
         MudarAltura(LarguraDoPainel, semResposta ? AlturaComErro : AlturaNormal);

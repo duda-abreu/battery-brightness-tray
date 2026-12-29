@@ -56,8 +56,8 @@ internal sealed class Instalacao
         RegistrarRemocao();
 
         // O Bateria primeiro: o Brilho se encosta nele na barra.
-        if (bateria) Process.Start(Caminho("Bateria"), "--inicio");
-        if (brilho) Process.Start(Caminho("Brilho"), "--inicio");
+        if (bateria) Abrir("Bateria");
+        if (brilho) Abrir("Brilho");
     }
 
     public void Desinstalar()
@@ -85,6 +85,18 @@ internal sealed class Instalacao
     private static string CriarPastaDeOpcoes() => Directory.CreateDirectory(Config.Pasta).FullName;
 
     private string Caminho(string app) => Path.Combine(Pasta, app + ".exe");
+
+    private void Abrir(string app)
+    {
+        try
+        {
+            Process.Start(Caminho(app), "--inicio")?.Dispose();
+        }
+        catch (Win32Exception e)
+        {
+            throw new IOException($"O {app} foi instalado, mas o Windows não deixou abrir: {e.Message}", e);
+        }
+    }
 
     private string Destino(ZipArchiveEntry arquivo) => Path.Combine(Pasta, arquivo.FullName.Replace('/', '\\'));
 

@@ -42,6 +42,24 @@ public sealed class HistoricoTestes : IDisposable
     }
 
     [Fact]
+    public void Aproveita_o_ritmo_de_antes_da_carga()
+    {
+        var historico = ComDescarga();
+        for (int i = 1; i <= 30; i++) historico.Adicionar(new Registro(Inicio.AddMinutes(120 + i), 68 + i, true));
+        var solto = Inicio.AddMinutes(152);
+        historico.Adicionar(new Registro(solto, 98, false));
+        Assert.Equal(98 * 2 / 12.0, historico.TempoRestante(solto).Value.TotalHours, 2);
+    }
+
+    [Fact]
+    public void Nao_estima_com_pouca_variacao()
+    {
+        var historico = new Historico(arquivo, Inicio);
+        for (int i = 0; i <= 20; i++) historico.Adicionar(new Registro(Inicio.AddMinutes(2 * i), 80 - i * 0.1, false));
+        Assert.Null(historico.TempoRestante(Inicio.AddMinutes(40)));
+    }
+
+    [Fact]
     public void Uso_conta_so_a_partir_do_inicio_pedido() =>
         Assert.Equal(TimeSpan.FromHours(1), ComDescarga().UsoDesde(Inicio.AddHours(1)));
 

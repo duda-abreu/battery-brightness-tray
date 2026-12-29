@@ -26,6 +26,9 @@ internal sealed class Historico
     /// <summary>Sem leitura por mais tempo que isto, o headset estava desligado.</summary>
     public static readonly TimeSpan Intervalo = TimeSpan.FromMinutes(10);
 
+    private const double VariacaoMinima = 3; // % para arriscar uma estimativa
+    private const double VariacaoSuficiente = 20; // % que já dão um ritmo confiável
+
     private static readonly TimeSpan Validade = TimeSpan.FromDays(14);
     private readonly string arquivo;
     private readonly List<Registro> registros = new List<Registro>();
@@ -55,28 +58,32 @@ internal sealed class Historico
         Gravar(() => File.AppendAllText(arquivo, Linha(registro) + Environment.NewLine));
     }
 
-    /// <summary>Tempo até acabar (ou encher), pelo ritmo de uso real. Null enquanto não dá para saber.</summary>
+    /// <summary>
+    /// Tempo até acabar (ou encher), pelo ritmo mais recente. Aproveita cargas anteriores,
+    /// então só é null nas primeiras horas com o app.
+    /// </summary>
     public TimeSpan? TempoRestante(DateTime agora)
     {
         if (Ultimo == null) return null;
 
+        bool carregando = Ultimo.Carregando;
         double variacao = 0;
         var emUso = TimeSpan.Zero;
-        for (int i = registros.Count - 1; i > 0; i--)
+        for (int i = registros.Count - 1; i > 0 && variacao < VariacaoSuficiente; i--)
         {
             Registro antes = registros[i - 1], depois = registros[i];
-            bool foiCarregado = !Ultimo.Carregando && depois.Porcentagem > antes.Porcentagem + 2;
-            if (antes.Carregando != Ultimo.Carregando || foiCarregado || agora - antes.Quando > TimeSpan.FromHours(72)) break;
+            if (agora - antes.Quando > Validade) break;
+            if (antes.Carregando != carregando || depois.Carregando != carregando) continue;
 
             var passou = depois.Quando - antes.Quando;
-            if (passou > Intervalo) continue;
+            double mudou = carregando ? depois.Porcentagem - antes.Porcentagem : antes.Porcentagem - depois.Porcentagem;
+            if (passou > Intervalo || mudou < -2) continue; // ficou desligado ou foi carregado no meio
             emUso += passou;
-            variacao += Math.Abs(depois.Porcentagem - antes.Porcentagem) * Math.Sign(
-                Ultimo.Carregando ? depois.Porcentagem - antes.Porcentagem : antes.Porcentagem - depois.Porcentagem);
+            variacao += mudou;
         }
 
-        if (variacao < 5 || emUso < TimeSpan.FromMinutes(20)) return null;
-        double falta = Ultimo.Carregando ? 100 - Ultimo.Porcentagem : Ultimo.Porcentagem;
+        if (variacao < VariacaoMinima || emUso < TimeSpan.FromMinutes(20)) return null;
+        double falta = carregando ? 100 - Ultimo.Porcentagem : Ultimo.Porcentagem;
         return TimeSpan.FromHours(falta * emUso.TotalHours / variacao);
     }
 

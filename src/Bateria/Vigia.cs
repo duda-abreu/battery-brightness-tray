@@ -17,13 +17,14 @@ internal sealed class Vigia : IDisposable
     private static readonly TimeSpan MinimoEntreListas = TimeSpan.FromSeconds(8);
 
     private readonly ISynchronizeInvoke interfaceGrafica;
+    private readonly Icue icue = new Icue();
     private readonly AutoResetEvent acordar = new AutoResetEvent(false);
     private readonly Leitor leitor = new Leitor(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Leitor.exe"));
 
     private List<Aparelho> doLeitor = new List<Aparelho>();
     private List<Aparelho> lista = new List<Aparelho>();
     private DateTime ultimaBateria, ultimaLista, ultimaLeitura;
-    private bool estavaLigado;
+    private bool estavaLigado, faltaBateria, jaConsultou;
 
     public Vigia(ISynchronizeInvoke interfaceGrafica) => this.interfaceGrafica = interfaceGrafica;
 
@@ -34,6 +35,12 @@ internal sealed class Vigia : IDisposable
 
     public void ConsultarAgora() => acordar.Set();
 
+    public void AparelhosMudaram()
+    {
+        icue.AparelhoMudou();
+        acordar.Set();
+    }
+
     public void Dispose() => leitor.Dispose();
 
     private void Rodar()
@@ -43,15 +50,24 @@ internal sealed class Vigia : IDisposable
         {
             try
             {
-                var headset = LerHeadset(agora);
-                Avisar(() => HeadsetLido?.Invoke(headset));
-                if (agora || Passou(ultimaLista, CadaLista)) LerLista(agora, headset.TemReceptor);
+                if (!icue.Ocupado())
+                {
+                    var headset = LerHeadset(agora);
+                    Avisar(() => HeadsetLido?.Invoke(headset));
+
+                    // Se o headset acabou de ligar, o resto fica para depois que o iCUE o reconhecer.
+                    if (!icue.Ocupado())
+                    {
+                        if (agora || Passou(ultimaLista, CadaLista)) LerLista(agora, headset.TemReceptor);
+                        agora = false;
+                    }
+                }
             }
             catch (InvalidOperationException)
             {
                 return; // o painel fechou
             }
-            agora = acordar.WaitOne(CadaConsulta);
+            agora |= acordar.WaitOne(CadaConsulta);
         }
     }
 
@@ -59,11 +75,22 @@ internal sealed class Vigia : IDisposable
     {
         // Ler a bateria acorda o headset, então só quando ele acabou de ligar ou já faz tempo.
         var headset = HeadsetCorsair.Ler(lerBateria: false);
-        bool precisa = agora || !estavaLigado || Passou(ultimaBateria, CadaLeituraDeBateria);
-        if (headset.Ligado && headset.Porcentagem == null && precisa) headset = HeadsetCorsair.Ler(lerBateria: true);
+        if (headset.Ligado && !estavaLigado)
+        {
+            faltaBateria = true;
+            if (jaConsultou) icue.AparelhoMudou();
+        }
+        estavaLigado = headset.Ligado;
+        jaConsultou = true;
 
-        if (headset.Porcentagem != null) ultimaBateria = DateTime.UtcNow;
-        estavaLigado = headset.Ligado && (headset.Porcentagem != null || estavaLigado);
+        bool precisa = agora || faltaBateria || Passou(ultimaBateria, CadaLeituraDeBateria);
+        if (headset.Ligado && headset.Porcentagem == null && precisa && !icue.Ocupado()) headset = HeadsetCorsair.Ler(lerBateria: true);
+
+        if (headset.Porcentagem != null)
+        {
+            ultimaBateria = DateTime.UtcNow;
+            faltaBateria = false;
+        }
         return headset;
     }
 

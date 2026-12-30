@@ -101,7 +101,7 @@ internal sealed class Painel : PainelBase
     protected override void WndProc(ref Message m)
     {
         const int aparelhosMudaram = 0x0219;
-        if (m.Msg == aparelhosMudaram) vigia?.ConsultarAgora();
+        if (m.Msg == aparelhosMudaram) vigia?.AparelhosMudaram();
         base.WndProc(ref m);
     }
 

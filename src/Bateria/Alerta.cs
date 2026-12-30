@@ -7,11 +7,8 @@ internal sealed class Alerta
 {
     private const int NenhumAviso = 101;
 
-    private readonly string aparelho;
     private int menorAviso = NenhumAviso;
     private bool avisouCheio;
-
-    public Alerta(string aparelho) => this.aparelho = aparelho;
 
     /// <param name="limite">Porcentagem do primeiro aviso. Depois dele vêm 10% e 5%. Zero desliga.</param>
     public string Verificar(int porcentagem, bool carregando, bool cheio, int limite)
@@ -21,7 +18,7 @@ internal sealed class Alerta
             menorAviso = NenhumAviso;
             if (!cheio || avisouCheio) return null;
             avisouCheio = true;
-            return limite > 0 ? $"{aparelho} carregado" : null;
+            return limite > 0 ? "Bateria carregada" : null;
         }
 
         avisouCheio = false;
@@ -34,6 +31,6 @@ internal sealed class Alerta
         if (limite == 0 || nivel >= menorAviso) return null;
 
         menorAviso = nivel;
-        return $"{aparelho} com {porcentagem}% de bateria";
+        return porcentagem <= 5 ? "Bateria acabando" : "Bateria fraca";
     }
 }

@@ -44,6 +44,8 @@ public static class Tema
     public static float Largura(Graphics g, string texto, Font fonte) =>
         g.MeasureString(texto, fonte, 9999, Formato).Width;
 
+    public static float Altura(Graphics g, Font fonte) => g.MeasureString("0", fonte, 9999, Formato).Height;
+
     /// <summary>Escreve e devolve onde o texto terminou.</summary>
     public static float Escrever(Graphics g, string texto, Font fonte, Color cor, float x, float y)
     {

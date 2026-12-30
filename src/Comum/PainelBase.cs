@@ -19,7 +19,7 @@ public abstract class PainelBase : Form
         Opcoes = opcoes;
         Barra = barra;
         Text = nome;
-        Aviso = new Aviso(DesenharIcone);
+        Aviso = new Aviso(DesenharIcone, LugarDoAviso);
 
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -41,7 +41,7 @@ public abstract class PainelBase : Form
     protected Aviso Aviso { get; }
     protected SeletorDeCores Seletor { get; } = new SeletorDeCores();
 
-    protected abstract Bitmap DesenharIcone(int lado);
+    protected abstract Bitmap DesenharIcone(int lado, Color cor);
     protected abstract void MontarMenu(ToolStripItemCollection itens);
 
     protected virtual void AoAbrir() { }
@@ -74,13 +74,20 @@ public abstract class PainelBase : Form
     public void Abrir()
     {
         AoAbrir();
+        Location = AcimaDoIcone(Size, Screen.PrimaryScreen.WorkingArea.Bottom);
+        Show();
+        Activate();
+    }
+
+    private Point LugarDoAviso(Size tamanho) => AcimaDoIcone(tamanho, Visible ? Top : Screen.PrimaryScreen.WorkingArea.Bottom);
+
+    private Point AcimaDoIcone(Size tamanho, int pe)
+    {
         var tela = Screen.PrimaryScreen.WorkingArea;
         var icone = Barra.AreaNaTela;
         int margem = Escala.Px(12);
-        int x = icone.IsEmpty ? tela.Right : icone.X + icone.Width / 2 - Width / 2;
-        Location = new Point(Math.Max(tela.Left, Math.Min(x, tela.Right - Width - margem)), tela.Bottom - Height - margem);
-        Show();
-        Activate();
+        int x = icone.IsEmpty ? tela.Right : icone.X + icone.Width / 2 - tamanho.Width / 2;
+        return new Point(Math.Max(tela.Left, Math.Min(x, tela.Right - tamanho.Width - margem)), pe - tamanho.Height - margem);
     }
 
     protected void Posicionar(Control controle, int x, int y, int largura, int altura)
@@ -182,7 +189,7 @@ public abstract class PainelBase : Form
 
     private Icon CriarIcone()
     {
-        using var desenho = DesenharIcone(SystemInformation.SmallIconSize.Width);
+        using var desenho = DesenharIcone(SystemInformation.SmallIconSize.Width, Tema.Cores.Icone);
         return Icon.FromHandle(desenho.GetHicon());
     }
 

@@ -13,6 +13,7 @@ internal sealed class Painel : PainelBase
 {
     private const int LarguraDoPainel = 340, AlturaDoPainel = 336, AlturaDaLinha = 24;
     private const int AtalhoDoMicrofone = 1;
+    private const string NomeDoHeadset = "Headset";
 
     private readonly Historico historico;
     private readonly Grafico grafico;
@@ -20,7 +21,7 @@ internal sealed class Painel : PainelBase
     private readonly Pilula botaoMicrofone = new Pilula();
     private readonly Pilula botaoAviso = new Pilula();
     private readonly Dictionary<string, Alerta> alertas = new Dictionary<string, Alerta>();
-    private readonly Queue<string> avisosPendentes = new Queue<string>();
+    private readonly Queue<Func<bool>> avisosPendentes = new Queue<Func<bool>>();
 
     private EstadoDoHeadset headset;
     private Aparelho substituto; // headset de outra marca, quando não há um Corsair
@@ -77,7 +78,7 @@ internal sealed class Painel : PainelBase
         vigia.Iniciar();
     }
 
-    protected override Bitmap DesenharIcone(int lado) => Desenhos.Headset(lado, Tema.Cores.Icone);
+    protected override Bitmap DesenharIcone(int lado, Color cor) => Desenhos.Headset(lado, cor);
 
     protected override void MontarMenu(ToolStripItemCollection itens) =>
         itens.Add("Silenciar ou abrir microfone", null, (_, _) => AlternarMicrofone());
@@ -95,7 +96,7 @@ internal sealed class Painel : PainelBase
     protected override void ACadaSegundo()
     {
         if (++segundos % 3 == 0 && Som.MicrofoneMudo() != microfoneMudo) AtualizarTela();
-        if (avisosPendentes.Count > 0 && Aviso.Mostrar(avisosPendentes.Peek(), 6000)) avisosPendentes.Dequeue();
+        if (avisosPendentes.Count > 0 && avisosPendentes.Peek()()) avisosPendentes.Dequeue();
     }
 
     protected override void WndProc(ref Message m)
@@ -130,7 +131,7 @@ internal sealed class Painel : PainelBase
             var ultimo = historico.Ultimo;
             if (ultimo == null || agora - ultimo.Quando >= TimeSpan.FromMinutes(1) || ultimo.Carregando != lido.Carregando)
                 historico.Adicionar(new Registro(agora, lido.Porcentagem.Value, lido.Carregando));
-            VerificarAlerta("Headset", (int)Math.Round(lido.Porcentagem.Value), lido.Carregando, lido.Cheio);
+            VerificarAlerta(NomeDoHeadset, (int)Math.Round(lido.Porcentagem.Value), lido.Carregando, lido.Cheio);
         }
         EscolherSubstituto();
         AtualizarTela();
@@ -153,12 +154,16 @@ internal sealed class Painel : PainelBase
 
     private void VerificarAlerta(string nome, int porcentagem, bool carregando, bool cheio)
     {
-        if (!alertas.TryGetValue(nome, out var alerta)) alertas[nome] = alerta = new Alerta(nome);
-        string mensagem = alerta.Verificar(porcentagem, carregando, cheio, LimiteDoAviso);
-        if (mensagem == null) return;
+        if (!alertas.TryGetValue(nome, out var alerta)) alertas[nome] = alerta = new Alerta();
+        string titulo = alerta.Verificar(porcentagem, carregando, cheio, LimiteDoAviso);
+        if (titulo == null) return;
 
+        var resta = nome == NomeDoHeadset && !carregando ? historico.TempoRestante(DateTime.UtcNow) : null;
+        string detalhe = resta != null ? $"{nome}, cerca de {Textos.Duracao(resta.Value)}"
+            : carregando && nome == NomeDoHeadset ? "" // o ícone já diz qual é
+            : nome;
         SystemSounds.Exclamation.Play();
-        avisosPendentes.Enqueue(mensagem); // em tela cheia, espera para aparecer
+        avisosPendentes.Enqueue(() => Aviso.Mostrar(titulo, detalhe, porcentagem, !carregando, 7000)); // em tela cheia, espera
     }
 
     private void AlternarMicrofone()

@@ -13,7 +13,7 @@ internal sealed class Painel : PainelBase
     private const int LarguraDoPainel = 340, AlturaNormal = 230, AlturaComErro = 252;
     private const int AtalhoMais = 1, AtalhoMenos = 2;
 
-    private static readonly (string Nome, int Padrao)[] Perfis = { ("Jogo", 80), ("Filme", 45), ("Estudo", 60) };
+    private static readonly (string Nome, int Padrao)[] Perfis = { ("Jogo", 100), ("Estudo", 60), ("Filme", 45) };
 
     private readonly Deslizante deslizante = new Deslizante { AccessibleName = "Brilho do monitor" };
     private readonly Pilula[] botoes = new Pilula[Perfis.Length];
@@ -55,7 +55,7 @@ internal sealed class Painel : PainelBase
         Reler();
     }
 
-    protected override Bitmap DesenharIcone(int lado) => Sol.Desenhar(lado);
+    protected override Bitmap DesenharIcone(int lado, Color cor) => Sol.Desenhar(lado);
 
     protected override void MontarMenu(ToolStripItemCollection itens)
     {

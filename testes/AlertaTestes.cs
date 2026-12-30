@@ -5,19 +5,19 @@ namespace Testes;
 
 public sealed class AlertaTestes
 {
-    private readonly Alerta alerta = new Alerta("Headset");
+    private readonly Alerta alerta = new Alerta();
 
     [Fact]
     public void Avisa_uma_vez_em_cada_nivel()
     {
         Assert.Null(Usando(25));
-        Assert.Equal("Headset com 20% de bateria", Usando(20));
+        Assert.Equal("Bateria fraca", Usando(20));
         Assert.Null(Usando(19));
         Assert.Null(Usando(21));
         Assert.Null(Usando(19));
         Assert.NotNull(Usando(10));
         Assert.Null(Usando(9));
-        Assert.NotNull(Usando(5));
+        Assert.Equal("Bateria acabando", Usando(5));
         Assert.Null(Usando(4));
     }
 
@@ -26,7 +26,7 @@ public sealed class AlertaTestes
     {
         Usando(20);
         Assert.Null(alerta.Verificar(50, true, false, 20));
-        Assert.Equal("Headset carregado", alerta.Verificar(100, true, true, 20));
+        Assert.Equal("Bateria carregada", alerta.Verificar(100, true, true, 20));
         Assert.Null(alerta.Verificar(100, true, true, 20));
         Assert.NotNull(Usando(18));
     }
